@@ -41,5 +41,36 @@ module goboard_top #(
         else if (tx_start) tx_busy <= 1'b1;
     wire tx_ready = ~tx_busy;
 
+    // core flags
+    reg wr_en, tomat, run, clear; 
+    reg [9:0] waddr; 
+    reg [15:0] word;
+    reg [PW:0] prog_len; 
+    reg [3:0] nq;
+    reg [MAXQ-2:0] rd_addr;
+    wire busy, done;
+    wire [31:0] cycles, rd_q0, rd_q1;
+
+    qc_core #(.MAXQ(MAXQ), .PW(PW)) core (
+        .clk(i_Clk), .rst(rst), .prog_we(wr_en & ~tomat), .prog_addr(waddr[PW-1:0]), .prog_wdata(word),
+        .prog_len(prog_len), .mat_we(wr_en & tomat), .mat_addr(waddr), .mat_wdata(word), .start(run),
+        .clear(clear), .nq(nq), .busy(busy), .done(done), .cycles(cycles0), .rd_addr(rd_addr),
+        rd_q0(rd_q0), rd_q1(rd_q1)
+    );
+
+    // big state machine
+
+    localparam T_CMD = 3'd0, T_Len = 3'd1, T_WORD = 3'd2, T_NQ = 3'd3, T_RUN = 3'd4, T_SEND = 3'd5, T_STREAM = 3'd6;
+    reg [2:0] st;
+    reg [16:0] remaining;
+    reg [1:0] bcnt; // where in the byte
+    reg [2:0] scnt; // bytes left to send
+    reg [2:0] sel; // which reply byte
+    reg finished;
+    reg [7:0] nlo; //byte low count
+
+    //reply generator
+    
+
 
 endmodule
