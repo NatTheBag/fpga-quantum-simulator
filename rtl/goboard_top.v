@@ -171,6 +171,11 @@ module goboard_top #(
         endcase
     end
     
-
+    reg act = 0;
+    always @(posedge i_Clk) if (rx_valid) act <= ~act;
+    assign o_LED_1 = busy;
+    assign o_LED_2 = finished;
+    assign o_LED_3 = tx_busy; 
+    assign o_LED_4 = act;
 
 endmodule
