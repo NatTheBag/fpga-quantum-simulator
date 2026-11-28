@@ -70,7 +70,53 @@ module goboard_top #(
     reg [7:0] nlo; //byte low count
 
     //reply generator
+    reg [7:0] tx_hdr; 
+    wire [63:0] rec = {rd_q1, rd_q0}; 
+    wire [7:0] rec_byte = rec[{scnt, 3'b000} +: 8];
     
+    always @(posedge i_Clk) begin
+        wr_en <= 1'b0;
+        run <= 1'b0; 
+        tx_start <= 1'b0;
+        if (done) finished <= 1'b1;
+        if (rst) begin
+            st <= T_CMD; 
+            finished <= 1'b0; 
+            rd_addr <= 0;
+            prog_len <= 0; 
+        end else case (st)
+        
+        T_CMD: if (rx_valid) begin
+            case (rx_data) 
+                "I": begin tx_hdr <= "Q"; sel <= 3'd4; scnt <= 3'd3; st <= T_SEND; end;
+                "M": begin tomat <= 1'b1; bcnt <= 2'd0; st <= T_LEN; end
+                "P": begin tomat <= 1'b0; bcnt <= 2'd0; st <= T_LEN; end
+                "R": st <= T_NQ;
+                "C": begin run <= 1'b1; clear <= 1'b0; finished <= 1'b0; st <= T_RUN; end
+                "S": begin rd_addr <= 0; scnt <= 3'd0; remaining <= 11'd1 << (nq-1'b1); st <= T_STREAM; end
+                default: begin tx_hdr <= "?"; sel <= 3'd4; scnt <= 3'd1; st <= T_SEND; end
+            endcase
+        end
+
+        T_LEN: if (rx_valid) begin
+            if (!bcnt[0]) begin
+                nlo <= rx_data;
+                bcnt <= 2'd1;
+            end else begin
+                if (tomat) remaining <= {rx_data, nlo, 3'b000};
+                else begin
+                    remaining <= {1'b0, rx_data[1:0], nlo};
+                    prog_len <= {rx_data[PW-8:0], nlo};
+                end
+                bcnt <= 2'd0;
+                waddr <= 10'h3FF;
+                st <= T_WORD;
+        
+            end
+        endcase
+        
+
+    end
 
 
 endmodule
