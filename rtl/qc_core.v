@@ -75,6 +75,35 @@ module qc_core #(
     wire [AW-1:0] ra0 = idle ? r_addr : (p0 ? a_i1 : a_i0);
     wire [AW-1:0] ra1 = idle ? r_addr : (p0 ? a_i0 : a_i1);
 
+    // multiplication results
+    reg signed [15:0] r0, r1, r2, r3;
+    wire we = clr | (state == S_WR); 
+    wire [31:0] wa = {r0, r1};
+    wire [31:0] wb = {r2, r3}; // writing which bank
+    always @(posedge clk) if (we) bank0[ra0] <= p0 ? wb : wa; // p0 inverts writing bank
+    always @(posedge clk) if (we) bank1[ra1] <= p0 ? wa : wb;
+    always @(posedge clk) begin
+        q0 <= bank0[ra0];
+        q <= bank1[ra1];
+    end
+    assign rd_q0 = q0;
+    assign rd_q1 = q1;
+
+    // term table
+    reg [3:0] t;
+    wire [2:0] comp = {t[3], t[1:0]};
+    wire [1:0] k = t[1:0] ^ {1'b0, t[2]};
+    wire sub = ~t[2] & t[0];
+    wire last_of_output = (t[1:0] == 2'd3);
+
+    always @(posedge clk) if (mat_we) mmem[mat_addr] <= mat_wdata;
+    always @(posedge clk) mq <= mmem[{g_mat, comp}];
+
+    wire k_bank = k[1] ^ p0;
+    wire [31:0] k_word = k_bank ? q1:q0;
+    wire signed [15:0] s_val = k[0] ? k_word[15:0] : k_word [31:16];
+
+    
     //cycle counter
     always @(posedge clk) begin
         if (rst | (idle & start))
