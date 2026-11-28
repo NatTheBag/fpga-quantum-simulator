@@ -103,7 +103,19 @@ module qc_core #(
     wire [31:0] k_word = k_bank ? q1:q0;
     wire signed [15:0] s_val = k[0] ? k_word[15:0] : k_word [31:16];
 
-    
+    // right shift multiplier: maybe try xor accumulator since binary instead? 
+    reg signed [16:0] A;
+    reg[15:0] Q;
+    reg signed [15:0] M;
+    reg [3:0]  cnt;
+    wire signed [16:0] Mx   = {M[15], M};
+    wire signed [16:0] Asum = ~Q[0] ? A : ((cnt == 4'd15) ? A - Mx : A + Mx);
+    wire signed [32:0] prod = {A, Q};
+
+    reg signed [33:0] acc;
+    wire signed [33:0] prod_x  = {{1{prod[32]}}, prod};
+    wire signed [33:0] acc_mul = sub ? acc - prod_x : acc + prod_x;
+
     //cycle counter
     always @(posedge clk) begin
         if (rst | (idle & start))
