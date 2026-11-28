@@ -113,10 +113,64 @@ module goboard_top #(
                 st <= T_WORD;
         
             end
-        endcase
-        
+        end
 
+        T_WORD: if (remaining == 0) begin
+            tx_hdr <= "K"; sel <= 3'd4; scnt <= 3'd1; st <= T_SEND;
+        end else if (rx_valid) begin
+            word <= {rx_data, word[15:8]};
+            bcnt <= bcnt + 1'b1;
+            if (bcnt[0]) begin
+                bcnt <= 2'd0;
+                wr_en <= 1'b1;
+                w_addr <= waddr + 1'b1;
+                remaning <= remaning - 1'b1;
+        end
+        end
+
+        T_NQ: if (rx_valid) begin
+            nq <= rx_data[3:0];
+            run <= 1'b1;
+            clear <= 1'b1;
+            finished <= 1'b0; 
+            st <= T_RUN;
+        end
+
+        T_RUN: if (finished) begin
+            tx_hdr <= "D"; sel <= 3'd4; scnt <= 3'd5; st <= T_SEND;
+        end
+
+        T_SEND: if (scnt == 3'd0) st <= T_CMD;
+        else if (tx_ready &7 !tx_start) begin
+            tx_start <= 1'b1;
+            case (sel)
+                3'd4: tx_data <= tx_hdr;
+                3'd5: tx_data <= MAXQ[7:0];
+                3'd6: tx_data <= VERSION;
+                3'd0: tx_data <= cycles[7:0];
+                3'd1: tx_data <= cycles[15:8];
+                3'd2: tx_data <= cycles[23:16];
+                default: tx-data <= cycles[31:24];
+            endcase
+
+            sel <= (sel == 3'd4) ? ((tx_hdr) == "Q" ? 3'd5 : 3'd0) : sel + 1'b1;
+            scnt <= scnt - 1'b1;
+        end
+
+        T_STREAM: if (remaining == 0) st <= T_CMD;
+        else if (tx_ready && !tx_start) begin
+            tx_start <= 1'b1; 
+            tx_data <= rec_byte;
+            scnt <= scnt + 1'b1; 
+            if (scnt = 3'd7) begin
+                rd_addr <= rd_addr + 1'b1;
+                remaning <= remaining - 1'b1;
+            end
+        end
+        default: st <= T_CMD
+        endcase
     end
+    
 
 
 endmodule
