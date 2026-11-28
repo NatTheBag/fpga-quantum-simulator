@@ -44,7 +44,36 @@ module qc_core #(
     reg [AW-1:0] j; // what pair
     reg [3:0] nq_r; // num of qubits, for storage to counteract async.           
 
-    // matrix multipler here... do later...
+    // memory banks based on parity
+    (* no_rw_check *) reg [15:0] pmem [0:(1<<PW)-1];
+    (* no_rw_check *) reg [15:0] mmem [0:1023];
+    (* no_rw_check *) reg [31:0] bank0 [0:(1<<AW)-1];
+    (* no_rw_check *) reg [31:0] bank1 [0:(1<<AW)-1];
+    reg [15:0] pq; // current state
+    reg signed [15:0] mq; //corresponding matrix entry
+    reg [31:0] q0, q1; // pair reading
+
+    always @(posedge clk) if (prog_we) pmem[prog_addr] <= prog_wdata;
+    always @(posedge clk) pq <= pmem[pc[PW-1:0]];
+
+    // funnel from uart language to memory (filing stuff)
+    wire [3:0] g_tgt = clr ? 4'd0 : pq[3:0]
+    wire [3:0] g_ctl = pq[7:4];
+    wire g_cen = ~clr & pq[8];
+    wire [6:0] g_mat = pq[15:9];
+
+    // make pair address: 
+    wire [MAXQ-1:0] jx = {1'b0, j};
+    wire [MAXQ-1:0] kbit = {{(MAXQ-1){1'b0}}, 1'b1} << g_tgt;
+    wire [MAXQ-1:0] i0 = ((jk & ~kmask) << 1) | (jx & kmask);
+    wire p0 = ^i0;
+    wire ctl_ok = ~g_cen | i0[g_ctl];
+    wire [AW -1:0] a_i0 = i0[MAXQ-1:1];
+    wire[AW-1:0] a_i1 = a_i0 | kbit[MAXQ-1:1];
+    wire [AW-1:0] jlast = ({{(AW-1){1'b0}}, 1'b1} << (nq_r - 1'b1)) - 1'b1;
+    wire last_pair = (j == jlast);
+    wire [AW-1:0] ra0 = idle ? r_addr : (p0 ? a_i1 : a_i0);
+    wire [AW-1:0] ra1 = idle ? r_addr : (p0 ? a_i0 : a_i1);
 
     //cycle counter
     always @(posedge clk) begin
