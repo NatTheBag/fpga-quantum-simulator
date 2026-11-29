@@ -31,3 +31,22 @@ def cmd_stream() -> bytes:
 def stream_len(nq:int) -> int:
     return 8 << (nq-1)
 
+def unbank(banked, nq: int) -> list[int]:
+    i = np.arange(1 << nq)
+    return np.asarray(banked)[2 * (i >> 1) + (np.bitwise_count(i) & 1)].tolist()
+#bank stream including parity using thue-morse
+
+def parse_stream(data: bytes, nq:int) -> list[int]:
+    return unbank(np.frombuffer(data, dtype = "<u4"), nq)
+
+def words_to_state(words) -> np.ndarray: 
+    w = np.asarray(words, dtype = np.uint32)
+    # first 16 bits is im, last is real
+    re = (w >> 16).astype(np.uint16).view(np.int16)
+    im = (w & 0xFFFF).astype(np.uint16).view(np.int16) # 16 bit mask to separate. 
+    return (re + 1j * im)
+
+def kernel_seconds(cycles: int, clock_hz: int = CLOCK_HZ) -> float:
+    return cycles / clock_hz
+
+
