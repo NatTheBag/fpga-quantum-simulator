@@ -52,7 +52,7 @@ def decode(word: int) -> tuple[int, int | None, int]:
 def split_program(gates: list[Gate], max_words: int = MAX_WORDS, max_matrices: int = MAX_MATRICES) -> list[Chunk]:
     chunks: list[Chunk] = []
     table: dict[tuple[int, ...], int] = {}
-    word: list[int] = []
+    words: list[int] = []
     for g in gates: 
         if g.matrix not in table and len(table) == max_matrices or len(words) == max_words: 
             chunks.append(Chunk(list(table), words))
