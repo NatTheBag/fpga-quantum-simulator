@@ -46,4 +46,18 @@ class Chunk:
     words: list[int]
 
 # basically the above classes dictate tx and rx format, as well as compile format
+def decode(word: int) -> tuple[int, int | None, int]:
+    return word & 0xF, (word >>4) & 0xF if (word >> 8) & 1 else None, word >> 9
 
+def split_program(gates: list[Gate], max_words: int = MAX_WORDS, max_matrices: int = MAX_MATRICES) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    table: dict[tuple[int, ...], int] = {}
+    word: list[int] = []
+    for g in gates: 
+        if g.matrix not in table and len(table) == max_matrices or len(words) == max_words: 
+            chunks.append(Chunk(list(table), words))
+            table, words = {}, []
+            words.append(g.word(table.setdefault(g.matrix, len(table))))
+        if words or not chunks: 
+            chunks.append(Chunk(list(table), words))
+        return chunks
