@@ -49,4 +49,33 @@ def words_to_state(words) -> np.ndarray:
 def kernel_seconds(cycles: int, clock_hz: int = CLOCK_HZ) -> float:
     return cycles / clock_hz
 
-
+class GoBoard: 
+    def __init__(self, port: str, baud: int= BAUD, timeout: float = 10.0):
+        import serial 
+        self.ser = serial.Serial(port, baud, timeout=timeout)
+        time.sleep(0.1)
+        self.ser.reset_input_buffer()
+    
+    def _ask(self, frame: bytes, n: int, header: bytes) -> bytes:
+        self.ser.write(frame)
+        r = self.ser.read(n)
+        return r # i.e. read
+    
+    def identify(self) -> tuple[int,int]:
+        r = self._ask(cmd_identify(), 3, b"Q") # just send id request vro...
+        return r[1], r[2]
+    
+    def run_program(self, chunks, nq: int) -> int:
+        total = 0
+        for k, chunk in enumerate(chunks):
+            self._ask(cmd_matrices(chunk.matrices), 1, b"K")
+            self._ask(cmd_load(chunk.words), 1, b"K")
+            r= self._ask(cmd_run(nq) if k == 0 else cmd_continue(), 5, b"D")
+            total +=struct.unpack("<I", r[1:])[0]
+        return total
+    
+    def read_state(self, nq:int) -> list[int]:
+        return parse_stream(self._ask(cmd_stream(), stream_len(nq), b""), nq)
+    def close(self):
+        self.ser.close()
+        
