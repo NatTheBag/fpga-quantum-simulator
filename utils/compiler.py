@@ -25,4 +25,9 @@ def from_circuit(qc, optimization_level: int = 1) -> list[Gate]:
             gates.append(unitary_gate(Operator(op).data, qs[0], name = op.name))
         elif isinstance (op, ControlledGate) and op.num_control_qubits == 1 and op.ctrl_stat == 1:
             gates.append(unitary_gate(Operator(op.base_gate).data, qs[1], qs[0], op.name))
+    return gates
+
+def compile_circuit(qc, optimization_level: int = 1) -> tuple[list[Gate], list[Chunk]]: 
+    gates = from_circuit(qc, optimization_level)
+    return gates, split_program(gates)
 
